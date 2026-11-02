@@ -376,6 +376,56 @@ export function swapInCycle(cycle: string[], a: string, b: string): string[] {
   return next;
 }
 
+/**
+ * Makes `buddyId` the person `budderId` looks after, by moving them to sit
+ * directly after them. A buddy cannot be reassigned on its own — the run is a
+ * single cycle — so this lifts one person out and puts them back in place,
+ * which leaves the cycle whole and everyone else's order intact.
+ */
+export function moveAfterInCycle(cycle: string[], budderId: string, buddyId: string): string[] {
+  if (!cycle.includes(budderId)) throw new Error(`${budderId} is not in the cycle`);
+  if (!cycle.includes(buddyId)) throw new Error(`${buddyId} is not in the cycle`);
+  if (budderId === buddyId) throw new Error('cannot make someone their own buddy');
+
+  const without = cycle.filter((id) => id !== buddyId);
+  const at = without.indexOf(budderId);
+  return [...without.slice(0, at + 1), buddyId, ...without.slice(at + 1)];
+}
+
+/** Drops someone from the cycle; their budder simply looks after their buddy. */
+export function removeFromCycle(cycle: string[], id: string): string[] {
+  if (!cycle.includes(id)) throw new Error(`${id} is not in the cycle`);
+  return cycle.filter((person) => person !== id);
+}
+
+/** Violations dominate; a more mixed draw breaks the tie. Lower is better. */
+function cycleCost(people: Person[], cycle: string[]): number {
+  const evaluated = describeCycle(people, cycle);
+  return evaluated.violations.length * 1000 - evaluated.stats.mixed;
+}
+
+/**
+ * Puts someone new into an existing cycle at the place that costs least, so a
+ * late arrival does not create a same-faculty pair when a better slot exists.
+ */
+export function insertIntoCycle(people: Person[], cycle: string[], id: string): string[] {
+  if (cycle.includes(id)) throw new Error(`${id} is already in the cycle`);
+  if (cycle.length === 0) return [id];
+
+  let best = [...cycle.slice(0, 1), id, ...cycle.slice(1)];
+  let bestCost = cycleCost(people, best);
+
+  for (let at = 2; at <= cycle.length; at += 1) {
+    const candidate = [...cycle.slice(0, at), id, ...cycle.slice(at)];
+    const cost = cycleCost(people, candidate);
+    if (cost < bestCost) {
+      best = candidate;
+      bestCost = cost;
+    }
+  }
+  return best;
+}
+
 function describeCycle(people: Person[], cycle: string[]): Omit<MatchResult, 'seed'> {
   const index = new Map(people.map((p) => [p.id, p]));
   const n = cycle.length;

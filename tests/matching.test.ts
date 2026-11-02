@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { evaluateCycle, matchCycle, swapInCycle, type Person } from '@/lib/matching';
+import {
+  evaluateCycle,
+  insertIntoCycle,
+  matchCycle,
+  moveAfterInCycle,
+  removeFromCycle,
+  swapInCycle,
+  type Person,
+} from '@/lib/matching';
 import { genderPairing } from '@/lib/prefix';
 import { assertSingleCycle, byId, roster, shuffled } from './helpers';
 
@@ -335,5 +343,159 @@ describe('swapInCycle', () => {
     expect(() => swapInCycle(['a', 'b'], 'a', 'ghost')).toThrow();
     expect(() => swapInCycle(['a', 'b'], 'ghost', 'b')).toThrow();
     expect(() => swapInCycle(['a', 'b'], 'a', 'a')).toThrow();
+  });
+});
+
+/** The successor of `id` in a cycle laid out as an ordered array. */
+function buddyOf(cycle: string[], id: string): string {
+  return cycle[(cycle.indexOf(id) + 1) % cycle.length]!;
+}
+
+describe('moveAfterInCycle', () => {
+  test('makes the chosen person the buddy of the chosen budder', () => {
+    expect(moveAfterInCycle(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['a', 'c', 'b', 'd']);
+  });
+
+  test('works when the buddy sits before the budder', () => {
+    const moved = moveAfterInCycle(['a', 'b', 'c', 'd'], 'c', 'a');
+    expect(buddyOf(moved, 'c')).toBe('a');
+  });
+
+  test('is a no-op when they are already paired that way', () => {
+    expect(moveAfterInCycle(['a', 'b', 'c'], 'a', 'b')).toEqual(['a', 'b', 'c']);
+  });
+
+  test('leaves the original untouched', () => {
+    const original = ['a', 'b', 'c', 'd'];
+    moveAfterInCycle(original, 'a', 'c');
+    expect(original).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  test('keeps every other person exactly once', () => {
+    const moved = moveAfterInCycle(['a', 'b', 'c', 'd', 'e'], 'd', 'b');
+    expect([...moved].sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  test('the result is still one single cycle', () => {
+    const people = roster({ engineering: 5, science: 4, pharmacy: 4 });
+    const built = matchCycle(people, { seed: SEED });
+    const moved = moveAfterInCycle(built.cycle, built.cycle[0]!, built.cycle[7]!);
+    const described = evaluateCycle(people, moved);
+
+    assertSingleCycle({ ...described, seed: SEED }, people);
+    expect(buddyOf(moved, built.cycle[0]!)).toBe(built.cycle[7]!);
+  });
+
+  test('a two-person cycle is left as it is', () => {
+    expect(moveAfterInCycle(['a', 'b'], 'a', 'b')).toEqual(['a', 'b']);
+    expect(moveAfterInCycle(['a', 'b'], 'b', 'a')).toEqual(['b', 'a']);
+  });
+
+  test('rejects unknown people and self-assignment', () => {
+    expect(() => moveAfterInCycle(['a', 'b'], 'a', 'ghost')).toThrow();
+    expect(() => moveAfterInCycle(['a', 'b'], 'ghost', 'b')).toThrow();
+    expect(() => moveAfterInCycle(['a', 'b'], 'a', 'a')).toThrow();
+  });
+});
+
+describe('removeFromCycle', () => {
+  test('joins the two neighbours of the person who left', () => {
+    const left = removeFromCycle(['a', 'b', 'c', 'd'], 'b');
+    expect(left).toEqual(['a', 'c', 'd']);
+    expect(buddyOf(left, 'a')).toBe('c');
+  });
+
+  test('closes the cycle when the last person in the array leaves', () => {
+    const left = removeFromCycle(['a', 'b', 'c'], 'c');
+    expect(buddyOf(left, 'b')).toBe('a');
+  });
+
+  test('leaves the original untouched', () => {
+    const original = ['a', 'b', 'c'];
+    removeFromCycle(original, 'b');
+    expect(original).toEqual(['a', 'b', 'c']);
+  });
+
+  test('the remainder is still one single cycle', () => {
+    const people = roster({ engineering: 5, science: 4, pharmacy: 4 });
+    const built = matchCycle(people, { seed: SEED });
+    const gone = built.cycle[3]!;
+
+    const left = removeFromCycle(built.cycle, gone);
+    const remaining = people.filter((person) => person.id !== gone);
+    const described = evaluateCycle(remaining, left);
+
+    assertSingleCycle({ ...described, seed: SEED }, remaining);
+  });
+
+  test('rejects someone who is not in the cycle', () => {
+    expect(() => removeFromCycle(['a', 'b'], 'ghost')).toThrow();
+  });
+});
+
+describe('insertIntoCycle', () => {
+  test('adds the person exactly once and keeps everyone else', () => {
+    const people = roster({ engineering: 3, science: 3, pharmacy: 3 });
+    const built = matchCycle(people, { seed: SEED });
+    const joiner: Person = { id: 'late', faculty: 'science', prefix: 'นาย' };
+
+    const grown = insertIntoCycle([...people, joiner], built.cycle, 'late');
+
+    expect(grown).toHaveLength(built.cycle.length + 1);
+    expect(grown.filter((id) => id === 'late')).toHaveLength(1);
+    expect(new Set(grown).size).toBe(grown.length);
+  });
+
+  test('the grown cycle is still one single cycle', () => {
+    const people = roster({ engineering: 4, science: 4, pharmacy: 4 });
+    const built = matchCycle(people, { seed: SEED });
+    const joiner: Person = { id: 'late', faculty: 'pharmacy', prefix: 'นางสาว' };
+    const everyone = [...people, joiner];
+
+    const grown = insertIntoCycle(everyone, built.cycle, 'late');
+    const described = evaluateCycle(everyone, grown);
+
+    assertSingleCycle({ ...described, seed: SEED }, everyone);
+  });
+
+  test('chooses a slot that does not create a same-faculty pair when one exists', () => {
+    const people = roster({ engineering: 4, science: 4, pharmacy: 4 });
+    const built = matchCycle(people, { seed: SEED });
+    const joiner: Person = { id: 'late', faculty: 'science', prefix: 'นาย' };
+    const everyone = [...people, joiner];
+
+    const grown = insertIntoCycle(everyone, built.cycle, 'late');
+    const described = evaluateCycle(everyone, grown);
+
+    expect(described.violations).toHaveLength(0);
+  });
+
+  test('never does worse than appending at the end', () => {
+    const people = roster({ engineering: 6, science: 3, pharmacy: 3 });
+    const built = matchCycle(people, { seed: SEED });
+    const joiner: Person = { id: 'late', faculty: 'engineering', prefix: 'นาย' };
+    const everyone = [...people, joiner];
+
+    const chosen = evaluateCycle(everyone, insertIntoCycle(everyone, built.cycle, 'late'));
+    const appended = evaluateCycle(everyone, [...built.cycle, 'late']);
+
+    expect(chosen.violations.length).toBeLessThanOrEqual(appended.violations.length);
+  });
+
+  test('leaves the original untouched', () => {
+    const people = roster({ engineering: 2, science: 2 });
+    const built = matchCycle(people, { seed: SEED });
+    const before = [...built.cycle];
+    insertIntoCycle([...people, { id: 'late', faculty: 'pharmacy', prefix: 'นาย' }], built.cycle, 'late');
+    expect(built.cycle).toEqual(before);
+  });
+
+  test('an empty cycle becomes a cycle of one', () => {
+    expect(insertIntoCycle([{ id: 'a', faculty: 'science', prefix: 'นาย' }], [], 'a')).toEqual(['a']);
+  });
+
+  test('rejects someone already in the cycle', () => {
+    const people = roster({ engineering: 1, science: 1 });
+    expect(() => insertIntoCycle(people, ['engineering-0', 'science-0'], 'science-0')).toThrow();
   });
 });

@@ -1,7 +1,14 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { Faculty } from './faculty';
 import type { MatchStats, Person } from './matching';
-import { describePair, type AdminPerson, type Pair, type Totals, countPeople } from './pairs';
+import {
+  describePair,
+  type AdminPerson,
+  type Pair,
+  type RosterPerson,
+  type Totals,
+  countPeople,
+} from './pairs';
 import type { Schedule } from './phase';
 import type { Prefix } from './prefix';
 import { loadSchedule } from './profile';
@@ -19,8 +26,8 @@ export interface AdminData {
   totals: Totals;
   run: AdminRun | null;
   pairs: Pair[];
-  /** Everyone registered, used for stats and for re-running the match. */
-  people: AdminPerson[];
+  /** Everyone registered, used for the roster, the stats and re-running. */
+  people: RosterPerson[];
   schedule: Schedule;
 }
 
@@ -46,9 +53,10 @@ interface ProfileRow {
   year: number;
   instagram: string | null;
   student_id: string;
+  created_at: string;
 }
 
-function toPerson(row: ProfileRow): AdminPerson {
+function toPerson(row: ProfileRow): RosterPerson {
   return {
     userId: row.user_id,
     nickname: row.nickname,
@@ -59,14 +67,17 @@ function toPerson(row: ProfileRow): AdminPerson {
     year: row.year,
     instagram: row.instagram,
     studentId: row.student_id,
+    registeredAt: new Date(row.created_at),
   };
 }
 
 /** Admins can read every profile through their own RLS policy. */
-export async function loadEveryone(supabase: SupabaseClient): Promise<AdminPerson[]> {
+export async function loadEveryone(supabase: SupabaseClient): Promise<RosterPerson[]> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('user_id, nickname, prefix, first_name, last_name, faculty, year, instagram, student_id')
+    .select(
+      'user_id, nickname, prefix, first_name, last_name, faculty, year, instagram, student_id, created_at',
+    )
     .order('created_at', { ascending: true })
     .returns<ProfileRow[]>();
 

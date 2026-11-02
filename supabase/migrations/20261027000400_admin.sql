@@ -3,8 +3,14 @@
 -- match_runs and assignments have RLS on with no policy and their privileges
 -- revoked from the browser roles, which is what keeps participants out. Admins
 -- therefore reach them the same way participants reach the reveal: through
--- security-definer functions that check the allowlist themselves. Nothing here
--- needs the service-role key.
+-- security-definer functions that check the allowlist themselves. Nothing in
+-- this file needs the service-role key.
+--
+-- Two admin actions sit outside it: adding and removing a participant. Both
+-- have to create or delete an `auth.users` row, which is only supported
+-- through the Auth Admin API, so those two routes use the service-role client
+-- in lib/supabase/admin.ts instead. They are guarded by requireAdmin() in the
+-- route, and that module is `server-only`, so the key cannot reach a browser.
 
 create function public.admin_only()
 returns void

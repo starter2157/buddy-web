@@ -4,6 +4,21 @@ import { FACULTY_LABEL, FACULTY_STYLE } from '@/lib/faculty';
 import type { AdminPerson, Pair } from '@/lib/pairs';
 import { GENDER_PAIRING_LABEL, type GenderPairing } from '@/lib/prefix';
 
+export type PairMode = 'swap' | 'assign';
+
+const MODES: ReadonlyArray<{ id: PairMode; label: string; hint: string }> = [
+  {
+    id: 'swap',
+    label: 'สลับตำแหน่ง',
+    hint: 'เลือกสองคนเพื่อสลับตำแหน่งกันในวง ทั้งบัดดี้และบัดเดอร์ของทั้งคู่จะเปลี่ยนตาม',
+  },
+  {
+    id: 'assign',
+    label: 'กำหนดบัดดี้เอง',
+    hint: 'เลือกบัดเดอร์ก่อน แล้วเลือกคนที่จะให้เป็นบัดดี้ของเขา คนอื่นจะอยู่ตำแหน่งเดิม',
+  },
+];
+
 const GENDER_TONE: Record<GenderPairing, string> = {
   mixed: 'bg-pharmacy-soft text-pharmacy-soft-text',
   neutral: 'bg-border-soft text-ink',
@@ -77,8 +92,10 @@ export function PairsTable({
   total,
   query,
   onQuery,
+  mode,
+  onMode,
   selected,
-  onSwapClick,
+  onPersonClick,
   disabled,
 }: {
   pairs: Pair[];
@@ -86,10 +103,14 @@ export function PairsTable({
   total: number;
   query: string;
   onQuery: (value: string) => void;
+  mode: PairMode;
+  onMode: (mode: PairMode) => void;
   selected: AdminPerson | null;
-  onSwapClick: (person: AdminPerson) => void;
+  onPersonClick: (person: AdminPerson) => void;
   disabled: boolean;
 }) {
+  const active = MODES.find((item) => item.id === mode) ?? MODES[0]!;
+
   return (
     <section
       aria-label="รายชื่อคู่บัดดี้"
@@ -125,13 +146,39 @@ export function PairsTable({
         </span>
       </div>
 
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[14px] font-medium">การแก้ไขคู่</span>
+        <div role="radiogroup" aria-label="วิธีแก้ไขคู่" className="flex flex-wrap gap-2">
+          {MODES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === item.id}
+              disabled={disabled}
+              onClick={() => onMode(item.id)}
+              className={`min-h-touch rounded-input border-2 px-4 text-[14px] disabled:opacity-60 ${
+                mode === item.id
+                  ? 'border-brown bg-locked font-medium text-brown'
+                  : 'border-border bg-card text-ink'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[13px] leading-relaxed text-muted">{active.hint}</span>
+      </div>
+
       {selected ? (
         <p
           role="status"
-          className="m-0 rounded-input border-2 border-science bg-science-soft px-3.5 py-2.5 text-[13px] text-science-text"
+          className="m-0 rounded-input border-2 border-science bg-science-soft px-3.5 py-2.5 text-[13px] leading-relaxed text-science-text"
         >
-          เลือก <strong>{selected.nickname}</strong> ไว้แล้ว — กด “สลับกับคนนี้”
-          ในแถวที่ต้องการสลับตำแหน่ง
+          เลือก <strong>{selected.nickname}</strong> ไว้แล้ว —{' '}
+          {mode === 'swap'
+            ? 'กด “สลับกับคนนี้” ในแถวที่ต้องการสลับตำแหน่ง'
+            : 'กด “ให้เป็นบัดดี้” ในแถวของคนที่จะเป็นบัดดี้ของเขา'}
         </p>
       ) : null}
 
@@ -203,14 +250,22 @@ export function PairsTable({
                     <button
                       type="button"
                       disabled={disabled}
-                      onClick={() => onSwapClick(pair.budder)}
+                      onClick={() => onPersonClick(pair.budder)}
                       className={`min-h-[40px] rounded-[10px] border-[1.5px] px-3 text-[13px] disabled:opacity-60 ${
                         isSelected
                           ? 'border-primary bg-engineering-soft text-link'
                           : 'border-border bg-card text-ink'
                       }`}
                     >
-                      {isSelected ? 'ยกเลิกการเลือก' : selected ? 'สลับกับคนนี้' : 'สลับคู่'}
+                      {isSelected
+                        ? 'ยกเลิกการเลือก'
+                        : selected
+                          ? mode === 'swap'
+                            ? 'สลับกับคนนี้'
+                            : 'ให้เป็นบัดดี้'
+                          : mode === 'swap'
+                            ? 'สลับคู่'
+                            : 'เลือกเป็นบัดเดอร์'}
                     </button>
                   </td>
                 </tr>

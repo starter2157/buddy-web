@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { apiError, validationError } from '@/lib/api';
 import { cycleFromPairs, loadEveryone, loadLatestRun, loadPairs, toMatchablePeople } from '@/lib/admin';
 import { requireAdmin, rpcError } from '@/lib/admin-guard';
+import { saveDraftCycle } from '@/lib/admin-roster';
 import { evaluateCycle, swapInCycle } from '@/lib/matching';
 
 const swapSchema = z.object({
@@ -40,19 +41,10 @@ export async function POST(request: NextRequest) {
     return apiError(error instanceof Error ? error.message : 'สลับคู่ไม่สำเร็จ', 400);
   }
 
+  const { error } = await saveDraftCycle(guard.supabase, run.id, people, cycle);
+  if (error) return rpcError(error);
+
   const evaluated = evaluateCycle(toMatchablePeople(people), cycle);
-
-  const { error } = await guard.supabase.rpc('admin_set_draft_cycle', {
-    p_run: run.id,
-    p_cycle: evaluated.cycle,
-    p_stats: {
-      ...evaluated.stats,
-      violations: evaluated.violations.length,
-      feasible: evaluated.feasible,
-    },
-  });
-  if (error) return rpcError(error.message);
-
   return NextResponse.json({
     ok: true,
     stats: evaluated.stats,

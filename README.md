@@ -310,6 +310,39 @@ above the stats.
 The module is pure — no I/O, no clock, no `Math.random` — so a run is
 reproducible from the seed stored on it.
 
+### The admin page
+
+`/admin` has two tabs.
+
+**คู่บัดดี้** lists every budder → buddy link with both student IDs, flags for
+cross-faculty and gender mix, and a search that matches either side. Pairs can
+be edited in two ways, both of which keep the draw a single cycle and both of
+which recompute the statistics afterwards:
+
+| Mode | What two clicks do |
+|------|--------------------|
+| สลับตำแหน่ง | The two people exchange places, so both of their buddies and budders change. |
+| กำหนดบัดดี้เอง | The second person is moved to sit directly after the first, so they become their buddy. Nobody else moves. |
+
+**รายชื่อผู้ลงทะเบียน** lists everyone who has registered, with the time they
+did, and lets the team add someone by hand or remove them.
+
+Adding asks for the same details a student fills in, minus the consent box; the
+email is derived from the student ID rather than typed, and the faculty from
+its last two digits. The account is created without a password, so the student
+can still sign in with Google on that address later and land on the same row.
+Removing deletes the account, which cascades through the profile and its links.
+
+When a draft draw already exists, both keep it honest: a new person is placed
+at the position that costs least, and a departing one is stitched out with
+their neighbours joined.
+
+**Once a run is confirmed, all of this is locked** — participants may already
+have seen their buddy. Adding, removing, swapping and assigning each refuse
+with a 409, in the API as well as the interface. Re-running the draw creates a
+fresh draft to edit, while participants keep seeing the confirmed result until
+it is confirmed again.
+
 ### Security
 
 The domain rule is enforced at four independent layers, because the first is
@@ -335,7 +368,12 @@ On privacy:
   response**.
 - Hint 2 stays in the database until `hint2_at` has passed.
 - Admins reach the matching tables the same way, through `admin_*` functions
-  that check the allowlist themselves. The admin page needs no service-role key.
+  that check the allowlist themselves.
+- Two admin actions are the exception: adding and removing a participant have
+  to create or delete an `auth.users` row, which only the Auth Admin API can
+  do. Those two routes use the service-role client in `lib/supabase/admin.ts`,
+  behind `requireAdmin()`. That module imports `server-only`, so importing it
+  from the browser is a build error rather than a leaked key.
 
 ---
 
@@ -387,6 +425,7 @@ lib/
   registration.ts    the write rules, as pure functions
   home.ts            the reveal payload
   admin.ts           admin data loading
+  admin-roster.ts    when the roster may change, and the draft cycle writer
   supabase/          server, browser and service-role clients
 supabase/migrations/ schema, RLS, reveal, admin, cron
 supabase/seed/       the local seed script

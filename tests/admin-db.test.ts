@@ -463,3 +463,140 @@ describeDb('cron_create_draft_run', () => {
     ).rejects.toThrow(/permission denied/);
   });
 });
+
+/**
+ * The add and delete routes lean on the database for the hard parts: a profile
+ * cannot exist without an account, deleting the account takes everything with
+ * it, and the email and faculty are the database's to decide, not the API's.
+ * These check those guarantees directly, because the routes assume them.
+ */
+describeDb('the roster guarantees the admin routes rely on', () => {
+  beforeEach(async () => {
+    if (!db) return;
+    await db.query('truncate public.assignments, public.match_runs, public.admins cascade');
+    await db.query('delete from public.profiles');
+    await db.query('delete from auth.users');
+
+    await seedPerson(db, person(ADMIN, '6730000121', 'เอ'));
+    await seedPerson(db, person(PARTICIPANT, '6730000223', 'บี'));
+    await seedPerson(db, person(THIRD, '6730000333', 'ซี'));
+    await db.query('insert into public.admins (email) values ($1)', [ADMIN_EMAIL]);
+  });
+
+  test('a profile cannot be created without an account to hang it on', async () => {
+    await expect(
+      db!.query(
+        `insert into public.profiles
+           (user_id, email, prefix, first_name, last_name, nickname, student_id,
+            faculty, year, instagram, message_to_budder, hint_1, hint_2, consented_at)
+         values ('dddd4444-dddd-4ddd-8ddd-dddddddddddd',
+                 '6730000423@student.chula.ac.th', 'นาย', 'ก', 'ข', 'ค',
+                 '6730000423', 'science', 1, null, 'm', 'h1', 'h2', now())`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  test('the email must be the student ID at the university domain', async () => {
+    await db!.query('insert into auth.users (id, email) values ($1, $2)', [
+      'dddd4444-dddd-4ddd-8ddd-dddddddddddd',
+      'someone@elsewhere.com',
+    ]);
+
+    await expect(
+      db!.query(
+        `insert into public.profiles
+           (user_id, email, prefix, first_name, last_name, nickname, student_id,
+            faculty, year, instagram, message_to_budder, hint_1, hint_2, consented_at)
+         values ('dddd4444-dddd-4ddd-8ddd-dddddddddddd', 'someone@elsewhere.com',
+                 'นาย', 'ก', 'ข', 'ค', '6730000423', 'science', 1, null,
+                 'm', 'h1', 'h2', now())`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  test('the faculty is derived from the student ID whatever the API sends', async () => {
+    const { rows } = await db!.query<{ faculty: string }>(
+      'select faculty from public.profiles where user_id = $1',
+      [ADMIN],
+    );
+    // seedPerson writes 'science' for everyone; 6730000121 ends 21, so the
+    // trigger must have corrected it to engineering.
+    expect(rows[0]!.faculty).toBe('engineering');
+  });
+
+  test('deleting the account removes the profile with it', async () => {
+    await db!.query('delete from auth.users where id = $1', [THIRD]);
+
+    const { rows } = await db!.query<{ count: string }>(
+      'select count(*)::text as count from public.profiles where user_id = $1',
+      [THIRD],
+    );
+    expect(rows[0]!.count).toBe('0');
+  });
+
+  test('deleting someone takes both of their links with them', async () => {
+    await seedRun(db!, 'draft', [ADMIN, PARTICIPANT, THIRD]);
+
+    const before = await db!.query<{ count: string }>(
+      'select count(*)::text as count from public.assignments',
+    );
+    expect(before.rows[0]!.count).toBe('3');
+
+    await db!.query('delete from auth.users where id = $1', [THIRD]);
+
+    const after = await db!.query<{ count: string }>(
+      `select count(*)::text as count from public.assignments
+       where budder_id = $1 or buddy_id = $1`,
+      [THIRD],
+    );
+    expect(after.rows[0]!.count).toBe('0');
+  });
+
+  test('the links between the people who stay are left alone', async () => {
+    await seedRun(db!, 'draft', [ADMIN, PARTICIPANT, THIRD]);
+    await db!.query('delete from auth.users where id = $1', [THIRD]);
+
+    const { rows } = await db!.query<{ budder_id: string; buddy_id: string }>(
+      'select budder_id, buddy_id from public.assignments',
+    );
+    expect(rows).toEqual([{ budder_id: ADMIN, buddy_id: PARTICIPANT }]);
+  });
+
+  test('a second account cannot take a student ID that is already in use', async () => {
+    // The email is the student ID at the university domain and auth.users.email
+    // is unique, so a duplicate is refused when the account is created — before
+    // the profile is ever attempted. This is the 409 the add route reports.
+    await expect(
+      db!.query('insert into auth.users (id, email) values ($1, $2)', [
+        'dddd4444-dddd-4ddd-8ddd-dddddddddddd',
+        '6730000223@student.chula.ac.th',
+      ]),
+    ).rejects.toThrow(/users_email_key|duplicate key/);
+  });
+
+  test('the student ID column is unique in its own right', async () => {
+    const { rows } = await db!.query<{ count: string }>(
+      `select count(*)::text as count from pg_indexes
+       where tablename = 'profiles' and indexdef ilike '%unique%student_id%'`,
+    );
+    expect(Number(rows[0]!.count)).toBeGreaterThan(0);
+  });
+
+  test('a student ID from a faculty outside the camp is refused', async () => {
+    await db!.query('insert into auth.users (id, email) values ($1, $2)', [
+      'dddd4444-dddd-4ddd-8ddd-dddddddddddd',
+      '6730000499@student.chula.ac.th',
+    ]);
+
+    await expect(
+      db!.query(
+        `insert into public.profiles
+           (user_id, email, prefix, first_name, last_name, nickname, student_id,
+            faculty, year, instagram, message_to_budder, hint_1, hint_2, consented_at)
+         values ('dddd4444-dddd-4ddd-8ddd-dddddddddddd',
+                 '6730000499@student.chula.ac.th', 'นาย', 'ก', 'ข', 'ค',
+                 '6730000499', 'science', 1, null, 'm', 'h1', 'h2', now())`,
+      ),
+    ).rejects.toThrow();
+  });
+});

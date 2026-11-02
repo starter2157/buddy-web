@@ -82,6 +82,15 @@ export const registerSchema = editableFieldsSchema.merge(identityFieldsSchema).e
  */
 export const profileUpdateSchema = editableFieldsSchema.merge(identityFieldsSchema);
 
+/**
+ * An admin entering someone by hand. The same profile a participant fills in,
+ * without the consent box: the admin is recording a decision the person has
+ * already made off-screen, and the email is derived from the student ID rather
+ * than typed, because the database requires the two to agree.
+ */
+export const adminAddPersonSchema = editableFieldsSchema.merge(identityFieldsSchema);
+
+export type AdminAddPersonInput = z.infer<typeof adminAddPersonSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 

@@ -13,6 +13,11 @@ export interface AdminPerson {
   studentId: string;
 }
 
+/** A roster row: a participant plus when they registered. */
+export interface RosterPerson extends AdminPerson {
+  registeredAt: Date;
+}
+
 export interface Pair {
   position: number;
   budder: AdminPerson;
@@ -52,6 +57,19 @@ export function filterPairs(pairs: readonly Pair[], query: string): Pair[] {
   const needle = query.trim();
   if (needle === '') return [...pairs];
   return pairs.filter((pair) => pairMatches(pair, needle));
+}
+
+/** The same search, against a single person rather than both sides of a pair. */
+export function personMatches(person: AdminPerson, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return true;
+  return haystack(person).includes(needle);
+}
+
+export function filterPeople<T extends AdminPerson>(people: readonly T[], query: string): T[] {
+  const needle = query.trim();
+  if (needle === '') return [...people];
+  return people.filter((person) => personMatches(person, needle));
 }
 
 export interface Totals {

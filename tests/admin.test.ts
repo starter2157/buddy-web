@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { UTF8_BOM, csvFilename, toCsv } from '@/lib/csv';
-import { countPeople, describePair, filterPairs, type AdminPerson } from '@/lib/pairs';
+import {
+  countPeople,
+  describePair,
+  filterPairs,
+  filterPeople,
+  personMatches,
+  type AdminPerson,
+} from '@/lib/pairs';
+import { ROSTER_LOCKED, decideRosterChange } from '@/lib/admin-roster';
+import { emailForStudentId } from '@/lib/chula';
+import { adminAddPersonSchema } from '@/lib/schemas';
 
 function person(over: Partial<AdminPerson> = {}): AdminPerson {
   return {
@@ -160,5 +170,114 @@ describe('countPeople', () => {
     expect(totals.total).toBe(0);
     expect(Object.values(totals.byPrefix)).toEqual([0, 0, 0]);
     expect(Object.values(totals.byFaculty)).toEqual([0, 0, 0]);
+  });
+});
+
+describe('filterPeople', () => {
+  const roster = [
+    person({ userId: 'a', nickname: 'ภูมิ', firstName: 'ภูมิพัฒน์', studentId: '6630000121' }),
+    person({ userId: 'b', nickname: 'ข้าวหอม', firstName: 'พิมพ์ชนก', studentId: '6730000223' }),
+    person({ userId: 'c', nickname: 'ตูน', lastName: 'สดใส', studentId: '6730000333' }),
+  ];
+
+  test('an empty query returns everyone', () => {
+    expect(filterPeople(roster, '')).toHaveLength(3);
+    expect(filterPeople(roster, '   ')).toHaveLength(3);
+  });
+
+  test('matches a nickname, a name or a student ID', () => {
+    expect(filterPeople(roster, 'ข้าวหอม').map((p) => p.userId)).toEqual(['b']);
+    expect(filterPeople(roster, 'สดใส').map((p) => p.userId)).toEqual(['c']);
+    expect(filterPeople(roster, '6730000223').map((p) => p.userId)).toEqual(['b']);
+  });
+
+  test('matches on a partial student ID', () => {
+    expect(filterPeople(roster, '673000').map((p) => p.userId)).toEqual(['b', 'c']);
+  });
+
+  test('returns nothing when no one matches', () => {
+    expect(filterPeople(roster, 'ไม่มีคนนี้')).toEqual([]);
+  });
+
+  test('does not mutate the roster it was given', () => {
+    const before = [...roster];
+    filterPeople(roster, 'ภูมิ');
+    expect(roster).toEqual(before);
+  });
+
+  test('personMatches reads one person, not a pair', () => {
+    expect(personMatches(roster[0]!, 'ภูมิ')).toBe(true);
+    expect(personMatches(roster[0]!, 'ข้าวหอม')).toBe(false);
+  });
+});
+
+describe('decideRosterChange', () => {
+  test('allows a change when nothing has been drawn yet', () => {
+    expect(decideRosterChange(null).ok).toBe(true);
+  });
+
+  test('allows a change while the draw is still a draft', () => {
+    expect(decideRosterChange({ status: 'draft' }).ok).toBe(true);
+  });
+
+  test('refuses once the draw is confirmed', () => {
+    const decision = decideRosterChange({ status: 'confirmed' });
+    expect(decision.ok).toBe(false);
+    if (decision.ok) throw new Error('expected a refusal');
+    expect(decision.status).toBe(409);
+    expect(decision.message).toBe(ROSTER_LOCKED);
+  });
+});
+
+describe('adminAddPersonSchema', () => {
+  const valid = {
+    prefix: 'นางสาว',
+    firstName: ' ทดสอบ ',
+    lastName: 'ระบบ',
+    nickname: 'เทส',
+    studentId: '6730000123',
+    year: '2',
+    instagram: '@tester',
+    messageToBudder: 'ยินดีที่ได้เจอ',
+    hint1: 'ใส่แว่น',
+    hint2: 'ชอบสีเขียว',
+  };
+
+  test('accepts a complete person and trims the names', () => {
+    const parsed = adminAddPersonSchema.parse(valid);
+    expect(parsed.firstName).toBe('ทดสอบ');
+    expect(parsed.year).toBe(2);
+  });
+
+  test('stores Instagram without the leading @', () => {
+    expect(adminAddPersonSchema.parse(valid).instagram).toBe('tester');
+  });
+
+  test('an empty Instagram box becomes null', () => {
+    expect(adminAddPersonSchema.parse({ ...valid, instagram: '  ' }).instagram).toBeNull();
+  });
+
+  test('rejects a student ID that is not ten digits', () => {
+    expect(adminAddPersonSchema.safeParse({ ...valid, studentId: '12345' }).success).toBe(false);
+  });
+
+  test('rejects a blank required field', () => {
+    expect(adminAddPersonSchema.safeParse({ ...valid, hint1: '   ' }).success).toBe(false);
+    expect(adminAddPersonSchema.safeParse({ ...valid, nickname: '' }).success).toBe(false);
+  });
+
+  test('rejects a year outside 1–6', () => {
+    expect(adminAddPersonSchema.safeParse({ ...valid, year: '7' }).success).toBe(false);
+    expect(adminAddPersonSchema.safeParse({ ...valid, year: '0' }).success).toBe(false);
+  });
+
+  test('takes no email — it is derived from the student ID', () => {
+    const parsed = adminAddPersonSchema.parse({ ...valid, email: 'attacker@evil.com' });
+    expect('email' in parsed).toBe(false);
+    expect(emailForStudentId(parsed.studentId)).toBe('6730000123@student.chula.ac.th');
+  });
+
+  test('does not ask for the consent box a participant has to tick', () => {
+    expect(adminAddPersonSchema.safeParse(valid).success).toBe(true);
   });
 });
