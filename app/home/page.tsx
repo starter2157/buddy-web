@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import { MobileShell, SkyHeader } from '@/components/ui/Shell';
+import { currentAdmin } from '@/lib/admin';
+import { landingWithoutProfile } from '@/lib/admin-roster';
 import { loadHomeView } from '@/lib/home';
 import { serverNow } from '@/lib/phase';
 import { loadProfile, loadSchedule } from '@/lib/profile';
@@ -19,7 +21,10 @@ export default async function HomePage() {
     loadSchedule(supabase),
     loadHomeView(supabase),
   ]);
-  if (!profile) redirect('/register');
+  // Someone with no profile has not joined the activity. A participant is
+  // sent to register; a member of the team runs it rather than joining, so
+  // they go to the admin page instead of being trapped in a form.
+  if (!profile) redirect(landingWithoutProfile((await currentAdmin(supabase)) !== null));
 
   // `view.revealed` comes from the database, which is the only thing that can
   // confirm both that the time has come and that a run has been confirmed.

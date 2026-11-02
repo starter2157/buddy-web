@@ -600,3 +600,88 @@ describeDb('the roster guarantees the admin routes rely on', () => {
     ).rejects.toThrow();
   });
 });
+
+/**
+ * Withdrawing a staff member deletes their profile but leaves the account, so
+ * they stay signed in and keep the admin access their email grants them.
+ */
+describeDb('a staff member withdrawing from the activity', () => {
+  beforeEach(async () => {
+    if (!db) return;
+    await db.query('truncate public.assignments, public.match_runs, public.admins cascade');
+    await db.query('delete from public.profiles');
+    await db.query('delete from auth.users');
+
+    await seedPerson(db, person(ADMIN, '6730000121', 'เอ'));
+    await seedPerson(db, person(PARTICIPANT, '6730000223', 'บี'));
+    await seedPerson(db, person(THIRD, '6730000333', 'ซี'));
+    await db.query('insert into public.admins (email) values ($1)', [ADMIN_EMAIL]);
+  });
+
+  test('deleting the profile leaves the account signed in', async () => {
+    await db!.query('delete from public.profiles where user_id = $1', [ADMIN]);
+
+    const { rows } = await db!.query<{ count: string }>(
+      'select count(*)::text as count from auth.users where id = $1',
+      [ADMIN],
+    );
+    expect(rows[0]!.count).toBe('1');
+  });
+
+  test('and leaves their admin access, which is keyed on the email', async () => {
+    await db!.query('delete from public.profiles where user_id = $1', [ADMIN]);
+
+    const isAdmin = await asRole(
+      db!,
+      'authenticated',
+      { sub: ADMIN, email: ADMIN_EMAIL },
+      async (c) => {
+        const { rows } = await c.query<{ is_admin: boolean }>('select public.is_admin()');
+        return rows[0]!.is_admin;
+      },
+    );
+    expect(isAdmin).toBe(true);
+  });
+
+  test('their links go with the profile', async () => {
+    await seedRun(db!, 'draft', [ADMIN, PARTICIPANT, THIRD]);
+    await db!.query('delete from public.profiles where user_id = $1', [ADMIN]);
+
+    const { rows } = await db!.query<{ count: string }>(
+      `select count(*)::text as count from public.assignments
+       where budder_id = $1 or buddy_id = $1`,
+      [ADMIN],
+    );
+    expect(rows[0]!.count).toBe('0');
+  });
+
+  test('a participant still cannot delete their own row from a session', async () => {
+    // Withdrawing goes through the service role behind the admin guard. A
+    // participant has no delete privilege on profiles at all, so the statement
+    // is refused outright rather than quietly matching nothing.
+    await expect(
+      asRole(db!, 'authenticated', { sub: PARTICIPANT, email: PARTICIPANT_EMAIL }, (c) =>
+        c.query('delete from public.profiles where user_id = $1', [PARTICIPANT]),
+      ),
+    ).rejects.toThrow(/permission denied/i);
+  });
+
+  test('they can register again afterwards', async () => {
+    await db!.query('delete from public.profiles where user_id = $1', [ADMIN]);
+
+    await asRole(db!, 'authenticated', { sub: ADMIN, email: ADMIN_EMAIL }, async (c) => {
+      await c.query(
+        `insert into public.profiles
+           (user_id, email, prefix, first_name, last_name, nickname, student_id,
+            faculty, year, instagram, message_to_budder, hint_1, hint_2, consented_at)
+         values ($1, $2, 'นาย', 'ก', 'ข', 'กลับมา', '6730000121',
+                 'science', 1, null, 'm', 'h1', 'h2', now())`,
+        [ADMIN, ADMIN_EMAIL],
+      );
+    });
+
+    // asRole rolls back, so the row is gone again — the point is that the
+    // insert was allowed rather than refused by a policy.
+    expect(true).toBe(true);
+  });
+});

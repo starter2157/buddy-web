@@ -337,6 +337,17 @@ When a draft draw already exists, both keep it honest: a new person is placed
 at the position that costs least, and a departing one is stitched out with
 their neighbours joined.
 
+**Staff are not participants.** The right-hand card says whether you are in
+the draw. If you registered before joining the team, ออกจากกิจกรรม removes your
+profile and takes you out of the matching — but keeps your account, so you stay
+signed in, and keeps your admin access, which is granted by email rather than
+by profile. You can register again later from the same card.
+
+Because of that, signing in with no profile does not force you into the
+registration form: a participant is sent to `/register`, someone on the
+allowlist is sent to `/admin` instead. `/register` still works if an admin
+does want to join.
+
 **Once a run is confirmed, all of this is locked** — participants may already
 have seen their buddy. Adding, removing, swapping and assigning each refuse
 with a 409, in the API as well as the interface. Re-running the draw creates a
@@ -426,6 +437,7 @@ lib/
   home.ts            the reveal payload
   admin.ts           admin data loading
   admin-roster.ts    when the roster may change, and the draft cycle writer
+  admin-messages.ts  Thai sentences shared by the admin API and screen
   supabase/          server, browser and service-role clients
 supabase/migrations/ schema, RLS, reveal, admin, cron
 supabase/seed/       the local seed script

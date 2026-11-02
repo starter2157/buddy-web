@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { SAVE_FAILED, apiError } from '@/lib/api';
-import { cycleFromPairs, loadEveryone, loadLatestRun, loadPairs } from '@/lib/admin';
+import { loadEveryone, loadLatestRun } from '@/lib/admin';
 import { requireAdmin } from '@/lib/admin-guard';
-import {
-  CANNOT_DELETE_SELF,
-  PERSON_NOT_FOUND,
-  decideRosterChange,
-  saveDraftCycle,
-} from '@/lib/admin-roster';
-import { removeFromCycle } from '@/lib/matching';
+import { CANNOT_DELETE_SELF, PERSON_NOT_FOUND } from '@/lib/admin-messages';
+import { decideRosterChange, repairDraftWithout } from '@/lib/admin-roster';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 const userIdSchema = z.string().uuid();
@@ -20,8 +15,8 @@ const CYCLE_FAILED = 'ปรับผลการสุ่มฉบับร่�
  * Removes a participant for good. `profiles` and `assignments` both cascade
  * from `auth.users`, so deleting the account is enough to remove every trace.
  *
- * The draft draw is repaired *before* the account goes, so a failure half way
- * leaves the roster and the draw as they were rather than a cycle with a hole.
+ * Deleting yourself goes through /api/admin/leave instead: that withdraws you
+ * from the draw while keeping the account you are signed in with.
  */
 export async function DELETE(
   _request: Request,
@@ -48,29 +43,12 @@ export async function DELETE(
     return apiError(PERSON_NOT_FOUND, 404);
   }
 
-  const admin = createAdminClient();
+  const service = createAdminClient();
 
-  if (run?.status === 'draft') {
-    const pairs = await loadPairs(guard.supabase, run.id);
-    const cycle = cycleFromPairs(pairs);
+  const repaired = await repairDraftWithout(guard.supabase, service, run, people, userId);
+  if (repaired.error) return apiError(CYCLE_FAILED, 500);
 
-    if (cycle.includes(userId)) {
-      const left = removeFromCycle(cycle, userId);
-      const remaining = people.filter((person) => person.userId !== userId);
-
-      if (left.length < 2) {
-        // A cycle needs two people. Fewer than that and the draft has nothing
-        // left to describe, so it goes rather than being left malformed.
-        const { error } = await admin.from('match_runs').delete().eq('id', run.id);
-        if (error) return apiError(CYCLE_FAILED, 500);
-      } else {
-        const { error } = await saveDraftCycle(guard.supabase, run.id, remaining, left);
-        if (error) return apiError(CYCLE_FAILED, 500);
-      }
-    }
-  }
-
-  const { error } = await admin.auth.admin.deleteUser(userId);
+  const { error } = await service.auth.admin.deleteUser(userId);
   if (error) return apiError(SAVE_FAILED, 500);
 
   return NextResponse.json({ ok: true });

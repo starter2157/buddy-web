@@ -47,7 +47,7 @@ export default async function AdminPage() {
         </div>
       </header>
 
-      <AdminBoard data={data} />
+      <AdminBoard data={data} viewerId={admin.id} />
     </div>
   );
 }

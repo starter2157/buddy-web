@@ -8,7 +8,8 @@ import {
   personMatches,
   type AdminPerson,
 } from '@/lib/pairs';
-import { ROSTER_LOCKED, decideRosterChange } from '@/lib/admin-roster';
+import { ROSTER_LOCKED } from '@/lib/admin-messages';
+import { decideRosterChange, landingWithoutProfile } from '@/lib/admin-roster';
 import { emailForStudentId } from '@/lib/chula';
 import { adminAddPersonSchema } from '@/lib/schemas';
 
@@ -279,5 +280,20 @@ describe('adminAddPersonSchema', () => {
 
   test('does not ask for the consent box a participant has to tick', () => {
     expect(adminAddPersonSchema.safeParse(valid).success).toBe(true);
+  });
+});
+
+describe('landingWithoutProfile', () => {
+  test('a participant with no profile is sent to register', () => {
+    expect(landingWithoutProfile(false)).toBe('/register');
+  });
+
+  test('a member of the team is sent to the admin page instead', () => {
+    expect(landingWithoutProfile(true)).toBe('/admin');
+  });
+
+  test('it only ever returns one of those two places', () => {
+    expect(['/admin', '/register']).toContain(landingWithoutProfile(true));
+    expect(['/admin', '/register']).toContain(landingWithoutProfile(false));
   });
 });

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { submitJson } from '@/components/forms/submit';
 import type { AdminData } from '@/lib/admin';
-import { ROSTER_LOCKED } from '@/lib/admin-roster';
+import { ROSTER_LOCKED } from '@/lib/admin-messages';
 import { filterPairs, filterPeople, type AdminPerson, type RosterPerson } from '@/lib/pairs';
 import { AddPersonForm } from './AddPersonForm';
 import { ConfirmModal, type ConfirmRequest } from './ConfirmModal';
@@ -12,6 +12,7 @@ import { MatchPanel } from './MatchPanel';
 import { PairsTable, type PairMode } from './PairsTable';
 import { PeopleTable } from './PeopleTable';
 import { SettingsCard } from './SettingsCard';
+import { StaffCard } from './StaffCard';
 import { StatTiles } from './StatTiles';
 
 type Tab = 'pairs' | 'people';
@@ -25,7 +26,7 @@ function fullName(person: AdminPerson): string {
   return `${person.nickname} (${person.firstName} ${person.lastName})`;
 }
 
-export function AdminBoard({ data }: { data: AdminData }) {
+export function AdminBoard({ data, viewerId }: { data: AdminData; viewerId: string }) {
   const router = useRouter();
 
   const [tab, setTab] = useState<Tab>('pairs');
@@ -45,6 +46,10 @@ export function AdminBoard({ data }: { data: AdminData }) {
   );
 
   const confirmed = data.run?.status === 'confirmed';
+  const me = useMemo(
+    () => data.people.find((person) => person.userId === viewerId),
+    [data.people, viewerId],
+  );
 
   async function run(url: string, method: 'POST' | 'DELETE', body?: unknown) {
     setBusy(true);
@@ -114,6 +119,16 @@ export function AdminBoard({ data }: { data: AdminData }) {
       tone: 'danger',
       onConfirm: () =>
         run('/api/admin/match/assign', 'POST', { budder: first.userId, buddy: person.userId }),
+    });
+  }
+
+  function askToLeave() {
+    setRequest({
+      title: 'ถอนตัวออกจากกิจกรรม?',
+      body: 'ข้อมูลการลงทะเบียนของคุณจะถูกลบ และคุณจะไม่ถูกจับคู่กับใคร บัญชีและสิทธิ์แอดมินยังอยู่เหมือนเดิม และลงทะเบียนใหม่ได้ภายหลัง',
+      confirmLabel: 'ถอนตัว',
+      tone: 'danger',
+      onConfirm: () => run('/api/admin/leave', 'POST'),
     });
   }
 
@@ -200,6 +215,12 @@ export function AdminBoard({ data }: { data: AdminData }) {
             disabled={busy}
           />
           <SettingsCard schedule={data.schedule} onSaved={() => router.refresh()} />
+          <StaffCard
+            me={me}
+            onLeave={askToLeave}
+            disabled={busy}
+            lockedReason={confirmed ? ROSTER_LOCKED : undefined}
+          />
         </aside>
       </div>
 

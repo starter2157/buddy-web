@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Band, MobileShell } from '@/components/ui/Shell';
+import { currentAdmin } from '@/lib/admin';
+import { landingWithoutProfile } from '@/lib/admin-roster';
 import { areIdentityFieldsLocked, resolvePhase, serverNow } from '@/lib/phase';
 import { loadProfile, loadSchedule } from '@/lib/profile';
 import { createClient } from '@/lib/supabase/server';
@@ -17,7 +19,7 @@ export default async function ProfilePage() {
     loadProfile(supabase, user.id),
     loadSchedule(supabase),
   ]);
-  if (!profile) redirect('/register');
+  if (!profile) redirect(landingWithoutProfile((await currentAdmin(supabase)) !== null));
 
   const locked = areIdentityFieldsLocked(resolvePhase(serverNow(), schedule));
 
