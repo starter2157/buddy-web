@@ -1,22 +1,66 @@
 import { Logo } from './Logo';
 
 /**
- * Every participant screen is a 390px-wide mobile column. On desktop it is
- * centred and capped rather than stretched, so the design still holds.
+ * The reading column. The designs are drawn at 390px and stay comfortable up
+ * to `max-w-mobile`, so text is always measured even when the page is not.
+ */
+const COLUMN = 'mx-auto w-full max-w-mobile';
+
+/**
+ * Every participant screen fills the window. The decorative bands — sky,
+ * grass — span the whole viewport; only the text inside them is held to the
+ * reading column, so a wide screen gets a full-width page rather than a
+ * phone-sized ribbon floating in the middle.
  */
 export function MobileShell({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-h-dvh w-full flex-col bg-ground">{children}</div>;
+}
+
+/** The centred reading column, for content that has no background of its own. */
+export function Column({
+  className = '',
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <div className={`${COLUMN} ${className}`}>{children}</div>;
+}
+
+/**
+ * A full-bleed horizontal band: `className` paints the whole viewport width,
+ * while `children` stay in the reading column. `decoration` renders outside
+ * that column, for scenery that should span the full band.
+ */
+export function Band({
+  className = '',
+  inner = '',
+  decoration,
+  children,
+}: {
+  className?: string;
+  inner?: string;
+  decoration?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-mobile flex-col bg-ground">{children}</div>
+    <div className={`relative w-full ${className}`}>
+      {decoration}
+      <div className={`${COLUMN} ${inner}`}>{children}</div>
+    </div>
   );
 }
 
 /** The sky-blue bar at the top of /register, /home and /reveal. */
 export function SkyHeader({ children }: { children?: React.ReactNode }) {
   return (
-    <header className="flex items-center justify-between gap-3 bg-sky px-5 pb-[18px] pt-5">
+    <Band
+      className="bg-sky"
+      inner="flex items-center justify-between gap-3 px-5 pb-[18px] pt-5"
+    >
       <Logo />
       {children}
-    </header>
+    </Band>
   );
 }
 

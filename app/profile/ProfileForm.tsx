@@ -61,7 +61,7 @@ export function ProfileForm({ profile, locked }: { profile: Profile; locked: boo
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[22px] px-5 pb-10 pt-5">
+    <form onSubmit={handleSubmit} noValidate className="mx-auto w-full max-w-mobile flex flex-col gap-[22px] px-5 pb-10 pt-5">
       <PersonalFields
         values={values}
         errors={errors}

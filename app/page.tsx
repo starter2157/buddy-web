@@ -3,7 +3,7 @@ import { InAppBrowserBanner } from '@/components/InAppBrowserBanner';
 import { BuddyBudderSign } from '@/components/ui/BuddyBudderSign';
 import { Logo } from '@/components/ui/Logo';
 import { Clouds, GrassFooter, SkyWave } from '@/components/ui/Scenery';
-import { MobileShell } from '@/components/ui/Shell';
+import { Band, Column, MobileShell } from '@/components/ui/Shell';
 import { STUDENT_EMAIL_DOMAIN } from '@/lib/chula';
 import { siteUrl } from '@/lib/env';
 import { isDemoLoginEnabled } from '@/lib/demo';
@@ -47,14 +47,21 @@ export default async function LoginPage({
 
   return (
     <MobileShell>
-      <div className="relative flex h-[476px] shrink-0 flex-col items-center gap-[22px] bg-sky pt-11">
-        <Clouds />
+      <Band
+        className="h-[476px] shrink-0 bg-sky"
+        inner="flex h-full flex-col items-center gap-[22px] pt-11"
+        decoration={
+          <>
+            <Clouds />
+            <SkyWave />
+          </>
+        }
+      >
         <Logo size="hero" />
         <BuddyBudderSign />
-        <SkyWave />
-      </div>
+      </Band>
 
-      <div className="relative z-10 flex flex-col gap-2.5 px-6 pt-1">
+      <Column className="relative z-10 flex flex-col gap-2.5 px-6 pt-1">
         {inAppBrowser ? <InAppBrowserBanner app={inAppBrowser} url={siteUrl()} /> : null}
 
         {message ? (
@@ -84,7 +91,7 @@ export default async function LoginPage({
             เข้าสู่ระบบสำหรับทดลองใช้ (เฉพาะเครื่องนี้)
           </a>
         ) : null}
-      </div>
+      </Column>
 
       <div className="relative min-h-[120px] flex-1">
         <GrassFooter />

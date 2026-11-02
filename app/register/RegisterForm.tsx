@@ -83,7 +83,7 @@ export function RegisterForm({ email, studentId }: { email: string; studentId: s
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[22px] px-5 pb-10 pt-6">
+    <form onSubmit={handleSubmit} noValidate className="mx-auto w-full max-w-mobile flex flex-col gap-[22px] px-5 pb-10 pt-6">
       <div className="flex flex-col gap-1">
         <h1 className="m-0 font-heading text-[24px] font-semibold">สร้างโปรไฟล์ของคุณ</h1>
         <p className="m-0 text-[14px] leading-relaxed text-muted">

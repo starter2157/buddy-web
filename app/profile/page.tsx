@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { MobileShell } from '@/components/ui/Shell';
+import { Band, MobileShell } from '@/components/ui/Shell';
 import { areIdentityFieldsLocked, resolvePhase, serverNow } from '@/lib/phase';
 import { loadProfile, loadSchedule } from '@/lib/profile';
 import { createClient } from '@/lib/supabase/server';
@@ -23,7 +23,7 @@ export default async function ProfilePage() {
 
   return (
     <MobileShell>
-      <header className="flex items-center gap-1 bg-sky py-3 pl-2 pr-3">
+      <Band className="bg-sky" inner="flex items-center gap-1 py-3 pl-2 pr-3">
         <Link
           href="/home"
           aria-label="ย้อนกลับ"
@@ -44,7 +44,7 @@ export default async function ProfilePage() {
           </svg>
         </Link>
         <h1 className="m-0 font-heading text-[20px] font-semibold">แก้ไขข้อมูล</h1>
-      </header>
+      </Band>
 
       <ProfileForm profile={profile} locked={locked} />
     </MobileShell>

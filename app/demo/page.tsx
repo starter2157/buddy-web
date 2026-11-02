@@ -53,7 +53,7 @@ export default async function DemoPage({
         <HeaderTag>Demo</HeaderTag>
       </SkyHeader>
 
-      <div className="flex flex-col gap-4 px-5 py-6">
+      <div className="mx-auto w-full max-w-mobile flex flex-col gap-4 px-5 py-6">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 font-heading text-[22px] font-semibold">เข้าสู่ระบบสำหรับทดลองใช้</h1>
           <p className="m-0 text-[14px] leading-relaxed text-muted">

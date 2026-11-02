@@ -120,7 +120,7 @@ export function Reveal({ view }: { view: HomeView & { buddy: RevealedBuddy } }) 
   const { buddy, hint1, hint2, hint2At } = view;
 
   return (
-    <div className="flex flex-col gap-[22px] px-5 pb-10 pt-6">
+    <div className="mx-auto w-full max-w-mobile flex flex-col gap-[22px] px-5 pb-10 pt-6">
       <div className="flex flex-col gap-1 text-center">
         <span className="text-[14px] text-muted">คุณเป็นบัดเดอร์ของ…</span>
         <h1 className="m-0 font-heading text-[26px] font-semibold">บัดดี้ของคุณมาแล้ว!</h1>

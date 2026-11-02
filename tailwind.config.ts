@@ -84,9 +84,13 @@ const config: Config = {
         action: '54px',
       },
       maxWidth: {
-        // The mobile column is 390px wide and centred on desktop.
+        // The designs are drawn at 390px; text stays comfortable to 480. Only
+        // the reading column is held to this — the sky and grass bands behind
+        // it span the whole window.
         mobile: '480px',
-        admin: '1280px',
+        // The admin board is a wide table, so it uses the monitor it is given
+        // and only stops where a row would become hard to track across.
+        admin: '1760px',
       },
     },
   },

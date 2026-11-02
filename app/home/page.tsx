@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
-import { Logo } from '@/components/ui/Logo';
-import { MobileShell } from '@/components/ui/Shell';
+import { MobileShell, SkyHeader } from '@/components/ui/Shell';
 import { loadHomeView } from '@/lib/home';
 import { serverNow } from '@/lib/phase';
 import { loadProfile, loadSchedule } from '@/lib/profile';
@@ -28,8 +27,7 @@ export default async function HomePage() {
 
   return (
     <MobileShell>
-      <header className="flex items-center justify-between gap-3 bg-sky px-5 pb-[18px] pt-5">
-        <Logo />
+      <SkyHeader>
         {revealed ? (
           <a href="/profile" className="flex min-h-touch items-center px-1 text-[14px]">
             โปรไฟล์ของฉัน
@@ -44,7 +42,7 @@ export default async function HomePage() {
             </button>
           </form>
         )}
-      </header>
+      </SkyHeader>
 
       {revealed && view.buddy ? (
         <Reveal view={{ ...view, buddy: view.buddy }} />

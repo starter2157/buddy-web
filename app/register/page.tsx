@@ -51,7 +51,7 @@ export default async function RegisterPage() {
 
 function ClosedNotice({ title, detail }: { title: string; detail: string }) {
   return (
-    <div className="flex flex-col gap-2 px-5 py-8">
+    <div className="mx-auto w-full max-w-mobile flex flex-col gap-2 px-5 py-8">
       <div className="flex flex-col gap-2 rounded-card bg-card p-5 shadow-card">
         <h1 className="m-0 font-heading text-[20px] font-semibold">{title}</h1>
         <p className="m-0 text-[14px] leading-relaxed text-muted">{detail}</p>

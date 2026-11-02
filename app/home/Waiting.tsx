@@ -38,7 +38,7 @@ export function Waiting({
 
   return (
     <>
-      <div className="relative z-10 flex flex-col gap-5 px-5 py-6">
+      <div className="mx-auto w-full max-w-mobile relative z-10 flex flex-col gap-5 px-5 py-6">
         <div className="flex flex-col items-center gap-1.5 text-center">
           <StatusPill>ลงทะเบียนสำเร็จแล้ว</StatusPill>
           <h1 className="m-0 font-heading text-[24px] font-semibold leading-snug">
@@ -76,7 +76,7 @@ export function Waiting({
 /** Shown when the reveal has happened but this participant is not in the run. */
 export function NoBuddyNotice({ profile }: { profile: Profile }) {
   return (
-    <div className="flex flex-col gap-4 px-5 py-6">
+    <div className="mx-auto w-full max-w-mobile flex flex-col gap-4 px-5 py-6">
       <div className="flex flex-col gap-2 rounded-card bg-card p-5 shadow-card">
         <h1 className="m-0 font-heading text-[20px] font-semibold">ยังไม่มีข้อมูลบัดดี้ของคุณ</h1>
         <p className="m-0 text-[14px] leading-relaxed text-muted">
