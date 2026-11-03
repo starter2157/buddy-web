@@ -5,7 +5,14 @@ const CONTROL =
  * A disabled control is greyed and nothing more — §5 of the brief is explicit
  * that no label or tag may explain why a field is locked.
  */
-const SURFACE = 'bg-card disabled:bg-locked read-only:bg-locked read-only:cursor-not-allowed';
+const SURFACE = 'bg-card disabled:bg-locked';
+
+/**
+ * Only for <input>. A <select> matches :read-only whatever its attributes,
+ * because `readonly` does not apply to it — so putting this on the shared
+ * surface greys out every dropdown on the form.
+ */
+const READONLY_SURFACE = 'read-only:bg-locked read-only:cursor-not-allowed';
 
 export function FieldLabel({
   htmlFor,
@@ -62,7 +69,12 @@ export function Field({
 }
 
 export function TextInput({ className = '', ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={`${CONTROL} ${SURFACE} min-h-field ${className}`} />;
+  return (
+    <input
+      {...props}
+      className={`${CONTROL} ${SURFACE} ${READONLY_SURFACE} min-h-field ${className}`}
+    />
+  );
 }
 
 export function SelectInput({
