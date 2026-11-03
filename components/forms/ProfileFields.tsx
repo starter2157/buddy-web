@@ -40,6 +40,13 @@ interface FieldsProps {
    * chips; /profile shows the settled faculty as a read-only value instead.
    */
   settledFaculty?: Faculty;
+  /**
+   * On the participant screens the student ID is the local part of the address
+   * they signed in with, and the API refuses anything else — so editing it can
+   * only ever produce an error. An admin entering someone by hand does have to
+   * type it, which is the one place this is false.
+   */
+  studentIdFromAccount?: boolean;
 }
 
 const MESSAGE_TONE = {
@@ -55,6 +62,7 @@ export function PersonalFields({
   locked = false,
   disabled = false,
   settledFaculty,
+  studentIdFromAccount = false,
 }: FieldsProps) {
   const detected = facultyFromStudentId(values.studentId);
   const message = facultyChipMessage(values.studentId, detected);
@@ -132,6 +140,7 @@ export function PersonalFields({
           placeholder="10 หลัก"
           className="tracking-[1px]"
           value={values.studentId}
+          readOnly={studentIdFromAccount}
           disabled={locked || disabled}
           onChange={(event) => onChange('studentId', event.target.value.replace(/\D/g, '').slice(0, 10))}
         />
@@ -188,14 +197,22 @@ export function PersonalFields({
   );
 }
 
+/**
+ * A <legend> is normally painted over the fieldset's top border, ignoring the
+ * fieldset's own padding, which left this heading sitting above the card
+ * rather than inside it. Floating the legend takes it out of that special
+ * rendering and back into the padded flow — and the float only takes effect
+ * because the fieldset is no longer a flex container itself; the fields are
+ * flexed by the wrapper inside it instead.
+ */
 export function MessageFields({ values, errors, onChange, disabled = false }: FieldsProps) {
   return (
-    <fieldset className="m-0 flex flex-col gap-3.5 rounded-card border-0 bg-card px-4 py-[18px] shadow-card">
-      <legend className="float-left mb-1 p-0 font-heading text-[17px] font-medium text-brown">
+    <fieldset className="m-0 rounded-card border-0 bg-card px-4 py-[18px] shadow-card">
+      <legend className="float-left mb-3.5 w-full p-0 font-heading text-[17px] font-medium text-brown">
         ข้อความ &amp; คำใบ้
       </legend>
 
-      <div className="clear-both" />
+      <div className="clear-both flex flex-col gap-3.5">
 
       <Field
         label="สิ่งที่อยากบอกบัดเดอร์"
@@ -243,6 +260,7 @@ export function MessageFields({ values, errors, onChange, disabled = false }: Fi
           onChange={(event) => onChange('hint2', event.target.value)}
         />
       </Field>
+      </div>
     </fieldset>
   );
 }

@@ -69,6 +69,7 @@ export function ProfileForm({ profile, locked }: { profile: Profile; locked: boo
         locked={locked}
         disabled={saving}
         settledFaculty={profile.faculty}
+        studentIdFromAccount
       />
 
       <MessageFields values={values} errors={errors} onChange={change} disabled={saving} />

@@ -99,7 +99,13 @@ export function RegisterForm({ email, studentId }: { email: string; studentId: s
         </div>
       </div>
 
-      <PersonalFields values={values} errors={errors} onChange={change} disabled={saving} />
+      <PersonalFields
+        values={values}
+        errors={errors}
+        onChange={change}
+        disabled={saving}
+        studentIdFromAccount
+      />
       <MessageFields values={values} errors={errors} onChange={change} disabled={saving} />
 
       <div className="flex flex-col gap-1.5">

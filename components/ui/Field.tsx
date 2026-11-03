@@ -5,7 +5,7 @@ const CONTROL =
  * A disabled control is greyed and nothing more — §5 of the brief is explicit
  * that no label or tag may explain why a field is locked.
  */
-const SURFACE = 'bg-card disabled:bg-locked';
+const SURFACE = 'bg-card disabled:bg-locked read-only:bg-locked read-only:cursor-not-allowed';
 
 export function FieldLabel({
   htmlFor,
@@ -86,16 +86,23 @@ export function TextArea({ className = '', ...props }: React.TextareaHTMLAttribu
   );
 }
 
-/** The Instagram field: a fixed "@" sitting inside the control. */
+/**
+ * The Instagram field: a fixed "@" sitting inside the control.
+ *
+ * The focus ring belongs to the wrapper, so it encloses the "@" as well. The
+ * inner input has to opt out of the global :focus-visible ring, which would
+ * otherwise draw a second ring around the input alone — showing as a seam
+ * beside the "@" and another at the right edge.
+ */
 export function HandleInput({ className = '', ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="flex min-h-field items-center gap-1 rounded-input border-2 border-border bg-card px-3 focus-within:ring-2 focus-within:ring-primary">
+    <div className="flex min-h-field items-center gap-1 rounded-input border-2 border-border bg-card px-3 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-ground">
       <span aria-hidden="true" className="text-[16px] text-muted">
         @
       </span>
       <input
         {...props}
-        className={`min-h-touch flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-muted/70 ${className}`}
+        className={`min-h-touch flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-muted/70 focus-visible:ring-0 focus-visible:ring-offset-0 ${className}`}
       />
     </div>
   );
