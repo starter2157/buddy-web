@@ -76,13 +76,14 @@ interface SettingsRow {
   register_close_at: string;
   reveal_at: string;
   hint2_at: string | null;
+  budder_reveal_at: string | null;
 }
 
 /** The single settings row, as dates. */
 export async function loadSchedule(supabase: SupabaseClient): Promise<Schedule> {
   const { data, error } = await supabase
     .from('settings')
-    .select('register_open_at, register_close_at, reveal_at, hint2_at')
+    .select('register_open_at, register_close_at, reveal_at, hint2_at, budder_reveal_at')
     .eq('id', 1)
     .single<SettingsRow>();
 
@@ -95,5 +96,6 @@ export async function loadSchedule(supabase: SupabaseClient): Promise<Schedule> 
     registerCloseAt: new Date(data.register_close_at),
     revealAt: new Date(data.reveal_at),
     hint2At: data.hint2_at ? new Date(data.hint2_at) : null,
+    budderRevealAt: data.budder_reveal_at ? new Date(data.budder_reveal_at) : null,
   };
 }

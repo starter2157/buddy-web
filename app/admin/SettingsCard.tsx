@@ -10,6 +10,11 @@ const FIELDS = [
   { key: 'registerCloseAt', label: 'ปิดลงทะเบียน + สุ่มอัตโนมัติ' },
   { key: 'revealAt', label: 'ประกาศบัดดี้ + คำใบ้ 1' },
   { key: 'hint2At', label: 'เปิดคำใบ้ 2' },
+  {
+    key: 'budderRevealAt',
+    label: 'เฉลยบัดเดอร์',
+    hint: 'ทุกคนจะเห็นชื่อบัดเดอร์ของตัวเองตั้งแต่เวลานี้ ต้องไม่ก่อนเวลาประกาศบัดดี้ · เว้นว่างไว้ = ยังไม่เฉลย',
+  },
 ] as const;
 
 type FieldKey = (typeof FIELDS)[number]['key'];
@@ -20,6 +25,7 @@ export function SettingsCard({ schedule, onSaved }: { schedule: Schedule; onSave
     registerCloseAt: toBangkokInputValue(schedule.registerCloseAt),
     revealAt: toBangkokInputValue(schedule.revealAt),
     hint2At: toBangkokInputValue(schedule.hint2At),
+    budderRevealAt: toBangkokInputValue(schedule.budderRevealAt),
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -35,6 +41,7 @@ export function SettingsCard({ schedule, onSaved }: { schedule: Schedule; onSave
       registerCloseAt: fromBangkokInputValue(values.registerCloseAt),
       revealAt: fromBangkokInputValue(values.revealAt),
       hint2At: fromBangkokInputValue(values.hint2At),
+      budderRevealAt: fromBangkokInputValue(values.budderRevealAt),
     };
 
     if (!payload.registerOpenAt || !payload.registerCloseAt || !payload.revealAt) {
@@ -74,8 +81,14 @@ export function SettingsCard({ schedule, onSaved }: { schedule: Schedule; onSave
             onChange={(event) =>
               setValues((current) => ({ ...current, [field.key]: event.target.value }))
             }
+            aria-describedby={'hint' in field ? `${field.key}-hint` : undefined}
             className="min-h-touch rounded-[10px] border-2 border-border bg-card px-2.5 text-[15px]"
           />
+          {'hint' in field ? (
+            <span id={`${field.key}-hint`} className="text-[12px] leading-relaxed text-muted">
+              {field.hint}
+            </span>
+          ) : null}
         </div>
       ))}
 

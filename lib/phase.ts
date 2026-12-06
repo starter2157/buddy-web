@@ -9,6 +9,8 @@ export interface Schedule {
   registerCloseAt: Date;
   revealAt: Date;
   hint2At: Date | null;
+  /** When each participant learns their budder's name. Null: never. */
+  budderRevealAt: Date | null;
 }
 
 export type Phase =

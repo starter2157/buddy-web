@@ -22,6 +22,7 @@ const SCHEDULE: Schedule = {
   registerCloseAt: new Date('2026-11-06T23:59:00+07:00'),
   revealAt: new Date('2026-11-07T18:00:00+07:00'),
   hint2At: null,
+  budderRevealAt: null,
 };
 
 describe('resolvePhase', () => {

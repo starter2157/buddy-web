@@ -153,15 +153,29 @@ export async function seedRun(
 
 export async function setSchedule(
   client: Client,
-  schedule: { openAt?: string; closeAt?: string; revealAt?: string; hint2At?: string | null },
+  schedule: {
+    openAt?: string;
+    closeAt?: string;
+    revealAt?: string;
+    hint2At?: string | null;
+    /** Left out, the budder stays anonymous — what every older test assumes. */
+    budderRevealAt?: string | null;
+  },
 ): Promise<void> {
   await client.query(
     `update public.settings set
        register_open_at  = coalesce($1::timestamptz, register_open_at),
        register_close_at = coalesce($2::timestamptz, register_close_at),
        reveal_at         = coalesce($3::timestamptz, reveal_at),
-       hint2_at          = $4::timestamptz
+       hint2_at          = $4::timestamptz,
+       budder_reveal_at  = $5::timestamptz
      where id = 1`,
-    [schedule.openAt ?? null, schedule.closeAt ?? null, schedule.revealAt ?? null, schedule.hint2At ?? null],
+    [
+      schedule.openAt ?? null,
+      schedule.closeAt ?? null,
+      schedule.revealAt ?? null,
+      schedule.hint2At ?? null,
+      schedule.budderRevealAt ?? null,
+    ],
   );
 }

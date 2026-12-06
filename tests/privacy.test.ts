@@ -13,7 +13,8 @@ import {
  * The non-negotiable privacy rules from §8 of the brief, checked against a real
  * database rather than against the application layer:
  *
- *   * the budder's identity never reaches the client;
+ *   * the budder's identity never reaches the client before budder_reveal_at,
+ *     and their student ID and own message never reach it at all;
  *   * student IDs never reach a participant;
  *   * hint 2 does not leave the database before hint2_at.
  */
@@ -56,6 +57,16 @@ const EXPECTED_COLUMNS = [
   'budder_hint_1',
   'budder_hint_2',
   'hint2_at',
+  'budder_revealed',
+  'budder_seen',
+  'budder_nickname',
+  'budder_prefix',
+  'budder_first_name',
+  'budder_last_name',
+  'budder_faculty',
+  'budder_year',
+  'budder_instagram',
+  'budder_reveal_at',
 ];
 
 /**
@@ -204,7 +215,7 @@ describeDb('get_home_view', () => {
   });
 
   describe('the budder stays anonymous', () => {
-    test('no column of the result can carry an identity', async () => {
+    test('the result has exactly the expected columns', async () => {
       const { columns } = await homeView(ALICE);
       expect(columns.sort()).toEqual([...EXPECTED_COLUMNS].sort());
     });
@@ -255,6 +266,155 @@ describeDb('get_home_view', () => {
       await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, hint2At: PAST });
       const { row } = await homeView(ALICE);
       expect(row.budder_hint_2).toBe('CARA-HINT-2');
+    });
+  });
+
+  describe('the budder reveal', () => {
+    const markSeen = (userId: string) =>
+      asRole(db!, 'authenticated', { sub: userId }, async (c) => {
+        const flag = (await c.query('select public.mark_budder_seen() as ok')).rows[0]!.ok;
+        const view = (await c.query('select * from public.get_home_view()')).rows[0]!;
+        return { flag, view };
+      });
+
+    test('before budder_reveal_at, no identifying value is returned', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: FUTURE });
+      const { row } = await homeView(ALICE);
+
+      expect(row.budder_revealed).toBe(false);
+      expect(row.budder_nickname).toBeNull();
+      expect(row.budder_first_name).toBeNull();
+      expect(row.budder_instagram).toBeNull();
+      const payload = JSON.stringify(row);
+      for (const identifier of CARA_IDENTITY) {
+        expect(payload).not.toContain(identifier);
+      }
+      // The date itself is public, so the page can show when it opens.
+      expect(row.budder_reveal_at).not.toBeNull();
+    });
+
+    test('once budder_reveal_at has passed, the budder is named', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      const { row } = await homeView(ALICE);
+
+      expect(row.budder_revealed).toBe(true);
+      expect(row.budder_nickname).toBe('ซีซ่า');
+      expect(row.budder_first_name).toBe('จารุวรรณ');
+      expect(row.budder_last_name).toBe('สามสี่');
+      expect(row.budder_faculty).toBe('pharmacy');
+      expect(row.budder_year).toBe(3);
+      expect(row.budder_instagram).toBe('cara.rx');
+    });
+
+    test('even after the reveal, the budder\'s student ID and account never leave', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      const { row } = await homeView(ALICE);
+      const payload = JSON.stringify(row);
+
+      for (const secret of [CARA, CARA_SID, `${CARA_SID}@student.chula.ac.th`]) {
+        expect(payload).not.toContain(secret);
+      }
+    });
+
+    test('even after the reveal, the budder\'s message to their own budder stays private', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      const { row } = await homeView(ALICE);
+      expect(JSON.stringify(row)).not.toContain('CARA-MESSAGE-FOR-HER-OWN-BUDDER');
+    });
+
+    test('the reveal names the right person — checked from the other side too', async () => {
+      // Alice looks after Bob, so Alice is Bob's budder.
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      const { row } = await homeView(BOB);
+      expect(row.budder_nickname).toBe('เอมี่');
+      expect(row.buddy_nickname).toBe('ซีซ่า');
+    });
+
+    test('hint 2 opens with the budder reveal, even with no hint2_at set', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, hint2At: null, budderRevealAt: PAST });
+      const { row } = await homeView(ALICE);
+      expect(row.budder_hint_2).toBe('CARA-HINT-2');
+    });
+
+    test('a draft run reveals no budder, whatever the time', async () => {
+      await db!.query('truncate public.assignments, public.match_runs cascade');
+      await seedRun(db!, 'draft', [ALICE, BOB, CARA]);
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+
+      const { row } = await homeView(ALICE);
+      expect(row.budder_revealed).toBe(false);
+      expect(JSON.stringify(row)).not.toContain('ซีซ่า');
+    });
+
+    test('someone left out of the run has no budder to reveal', async () => {
+      await db!.query('delete from public.assignments where budder_id = $1 or buddy_id = $1', [ALICE]);
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+
+      const { row } = await homeView(ALICE);
+      expect(row.budder_revealed).toBe(false);
+      expect(row.budder_nickname).toBeNull();
+    });
+
+    test('nobody has seen the reveal until they open it', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      const { row } = await homeView(ALICE);
+      expect(row.budder_seen).toBe(false);
+    });
+
+    test('opening it is remembered, so later visits skip the reveal', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      const { flag, view } = await markSeen(ALICE);
+      expect(flag).toBe(true);
+      expect(view.budder_seen).toBe(true);
+    });
+
+    test('it cannot be marked before the reveal time', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: FUTURE });
+      // Counted inside the same transaction: asRole rolls back, so a count
+      // taken afterwards would be zero whatever the function had done.
+      const { flag, rows } = await asRole(db!, 'authenticated', { sub: ALICE }, async (c) => {
+        const ok = (await c.query('select public.mark_budder_seen() as ok')).rows[0]!.ok;
+        await c.query('reset role');
+        const counted = (await c.query('select count(*)::int as n from public.budder_reveal_seen')).rows;
+        return { flag: ok, rows: counted };
+      });
+      expect(flag).toBe(false);
+      expect(rows[0].n).toBe(0);
+    });
+
+    test('marking twice is harmless', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      await markSeen(ALICE);
+      const { flag, view } = await markSeen(ALICE);
+      expect(flag).toBe(true);
+      expect(view.budder_seen).toBe(true);
+    });
+
+    test('one person opening it does not mark it for anyone else', async () => {
+      await setSchedule(db!, { openAt: LONG_PAST, closeAt: PAST, revealAt: PAST, budderRevealAt: PAST });
+      await asRole(db!, 'authenticated', { sub: ALICE }, async (c) => {
+        await c.query('select public.mark_budder_seen()');
+        await c.query('reset role');
+        // Still inside Alice's transaction: Bob must see nothing of it.
+        await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: BOB })]);
+        await c.query('set local role authenticated');
+        const bob = (await c.query('select budder_seen from public.get_home_view()')).rows[0]!;
+        expect(bob.budder_seen).toBe(false);
+      });
+    });
+
+    test('the seen table is out of reach of a browser session', async () => {
+      await expect(
+        asRole(db!, 'authenticated', { sub: ALICE }, (c) =>
+          c.query('select * from public.budder_reveal_seen'),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    });
+
+    test('anon cannot mark anything', async () => {
+      await expect(
+        asRole(db!, 'anon', null, (c) => c.query('select public.mark_budder_seen()')),
+      ).rejects.toThrow(/permission denied/);
     });
   });
 

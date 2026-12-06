@@ -5,10 +5,12 @@ import type { Prefix } from './prefix';
 /**
  * The reveal payload, as it reaches the page and its props.
  *
- * There is deliberately no budder field beyond the two hints. The database
- * function never returns one (see the reveal migration), and mapHomeView
- * below copies named fields rather than spreading the row, so a column added
- * to the function later cannot silently flow through to the client.
+ * Until the budder reveal there is no budder field beyond the two hints: the
+ * database function does not even run the query that would find one (see the
+ * budder-reveal migration). mapHomeView copies named fields rather than
+ * spreading the row, so a column added to the function later cannot silently
+ * flow through to the client, and it maps the budder only when the database
+ * itself says the reveal has happened.
  */
 export interface RevealedBuddy {
   nickname: string;
@@ -21,6 +23,17 @@ export interface RevealedBuddy {
   message: string;
 }
 
+/** The person who looks after the participant — known only after the budder reveal. */
+export interface RevealedBudder {
+  nickname: string;
+  prefix: Prefix;
+  firstName: string;
+  lastName: string;
+  faculty: Faculty;
+  year: number;
+  instagram: string | null;
+}
+
 export interface HomeView {
   revealed: boolean;
   /** False when the participant was not part of the confirmed run. */
@@ -31,6 +44,11 @@ export interface HomeView {
   /** Null until hint2At has passed — the database withholds the text itself. */
   hint2: string | null;
   hint2At: Date | null;
+  /** Null until budder_reveal_at has passed on the database clock. */
+  budder: RevealedBudder | null;
+  /** Whether the participant has already tapped to reveal their budder. */
+  budderSeen: boolean;
+  budderRevealAt: Date | null;
 }
 
 export interface HomeViewRow {
@@ -47,6 +65,16 @@ export interface HomeViewRow {
   budder_hint_1: string | null;
   budder_hint_2: string | null;
   hint2_at: string | null;
+  budder_revealed: boolean;
+  budder_seen: boolean;
+  budder_nickname: string | null;
+  budder_prefix: Prefix | null;
+  budder_first_name: string | null;
+  budder_last_name: string | null;
+  budder_faculty: Faculty | null;
+  budder_year: number | null;
+  budder_instagram: string | null;
+  budder_reveal_at: string | null;
 }
 
 const NOTHING_YET: HomeView = {
@@ -56,15 +84,23 @@ const NOTHING_YET: HomeView = {
   hint1: null,
   hint2: null,
   hint2At: null,
+  budder: null,
+  budderSeen: false,
+  budderRevealAt: null,
 };
 
 /** Pure: turns the database row into the shape the page renders. */
 export function mapHomeView(row: HomeViewRow | null | undefined): HomeView {
   if (!row || !row.revealed) {
-    return { ...NOTHING_YET, hint2At: row?.hint2_at ? new Date(row.hint2_at) : null };
+    return {
+      ...NOTHING_YET,
+      hint2At: row?.hint2_at ? new Date(row.hint2_at) : null,
+      budderRevealAt: row?.budder_reveal_at ? new Date(row.budder_reveal_at) : null,
+    };
   }
 
   const hasBuddy = row.has_buddy && row.buddy_nickname !== null;
+  const budderKnown = row.budder_revealed === true && row.budder_nickname !== null;
 
   return {
     revealed: true,
@@ -84,6 +120,19 @@ export function mapHomeView(row: HomeViewRow | null | undefined): HomeView {
     hint1: row.budder_hint_1,
     hint2: row.budder_hint_2,
     hint2At: row.hint2_at ? new Date(row.hint2_at) : null,
+    budder: budderKnown
+      ? {
+          nickname: row.budder_nickname!,
+          prefix: row.budder_prefix!,
+          firstName: row.budder_first_name!,
+          lastName: row.budder_last_name!,
+          faculty: row.budder_faculty!,
+          year: row.budder_year!,
+          instagram: row.budder_instagram,
+        }
+      : null,
+    budderSeen: budderKnown && row.budder_seen === true,
+    budderRevealAt: row.budder_reveal_at ? new Date(row.budder_reveal_at) : null,
   };
 }
 

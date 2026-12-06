@@ -8,6 +8,7 @@ const scheduleSchema = z.object({
   registerCloseAt: z.string().datetime({ offset: true }),
   revealAt: z.string().datetime({ offset: true }),
   hint2At: z.string().datetime({ offset: true }).nullable(),
+  budderRevealAt: z.string().datetime({ offset: true }).nullable(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -24,6 +25,7 @@ export async function PATCH(request: NextRequest) {
     p_close: parsed.data.registerCloseAt,
     p_reveal: parsed.data.revealAt,
     p_hint2: parsed.data.hint2At,
+    p_budder: parsed.data.budderRevealAt,
   });
   if (error) return rpcError(error.message);
 

@@ -5,6 +5,7 @@
  *   npm run seed                      60 people, registration open
  *   npm run seed -- --phase=closed    registration shut, draft match drawn
  *   npm run seed -- --phase=revealed  match confirmed, reveal already passed
+ *   npm run seed -- --phase=budder    as revealed, and the budder reveal has passed too
  *   npm run seed -- --count=120 --reset
  *
  * Refuses to touch anything that is not a local Supabase.
@@ -25,7 +26,7 @@ import {
   NICKNAMES,
 } from './people';
 
-type Phase = 'before' | 'open' | 'closed' | 'revealed';
+type Phase = 'before' | 'open' | 'closed' | 'revealed' | 'budder';
 
 const FACULTY_CODE: Record<Faculty, string> = {
   engineering: '21',
@@ -51,8 +52,8 @@ function parseOptions(argv: string[]): Options {
     if (key === 'reset') options.reset = true;
   }
 
-  if (!['before', 'open', 'closed', 'revealed'].includes(options.phase)) {
-    throw new Error(`--phase must be before, open, closed or revealed (got ${options.phase})`);
+  if (!['before', 'open', 'closed', 'revealed', 'budder'].includes(options.phase)) {
+    throw new Error(`--phase must be before, open, closed, revealed or budder (got ${options.phase})`);
   }
   if (!Number.isInteger(options.count) || options.count < 2 || options.count > 500) {
     throw new Error(`--count must be between 2 and 500 (got ${options.count})`);
@@ -153,13 +154,27 @@ function scheduleFor(phase: Phase, now: Date) {
 
   switch (phase) {
     case 'before':
-      return { open: at(2 * DAY), close: at(9 * DAY), reveal: at(10 * DAY), hint2: null };
+      return { open: at(2 * DAY), close: at(9 * DAY), reveal: at(10 * DAY), hint2: null, budder: null };
     case 'open':
-      return { open: at(-2 * DAY), close: at(5 * DAY), reveal: at(6 * DAY), hint2: null };
+      return { open: at(-2 * DAY), close: at(5 * DAY), reveal: at(6 * DAY), hint2: null, budder: null };
     case 'closed':
-      return { open: at(-7 * DAY), close: at(-1 * HOUR), reveal: at(1 * DAY), hint2: null };
+      return { open: at(-7 * DAY), close: at(-1 * HOUR), reveal: at(1 * DAY), hint2: null, budder: null };
     case 'revealed':
-      return { open: at(-9 * DAY), close: at(-2 * DAY), reveal: at(-1 * HOUR), hint2: at(1 * DAY) };
+      return {
+        open: at(-9 * DAY),
+        close: at(-2 * DAY),
+        reveal: at(-1 * HOUR),
+        hint2: at(1 * DAY),
+        budder: at(3 * DAY),
+      };
+    case 'budder':
+      return {
+        open: at(-12 * DAY),
+        close: at(-5 * DAY),
+        reveal: at(-4 * DAY),
+        hint2: at(-2 * DAY),
+        budder: at(-1 * HOUR),
+      };
   }
 }
 
@@ -303,13 +318,16 @@ async function main() {
       register_close_at: schedule.close,
       reveal_at: schedule.reveal,
       hint2_at: schedule.hint2,
+      budder_reveal_at: schedule.budder,
     })
     .eq('id', 1);
   if (scheduleError) throw new Error(`Could not set the schedule: ${scheduleError.message}`);
   process.stdout.write(`  schedule set for the "${options.phase}" phase\n`);
 
   if (options.phase === 'closed') await drawMatch(admin, roster, ids, false, options.seed);
-  if (options.phase === 'revealed') await drawMatch(admin, roster, ids, true, options.seed);
+  if (options.phase === 'revealed' || options.phase === 'budder') {
+    await drawMatch(admin, roster, ids, true, options.seed);
+  }
 
   // The first person is the admin, so /admin can be opened straight away.
   const adminEmail = roster[0]!.email;

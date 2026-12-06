@@ -5,7 +5,8 @@ Science, Pharmacy) at Chulalongkorn University.
 
 Participants sign in with their university Google account, register, and on
 announcement night each sees the **buddy** they will look after. The person
-looking after *them* — their **budder** — stays anonymous behind two hints.
+looking after *them* — their **budder** — stays anonymous behind two hints,
+until the budder reveal the team schedules for the end of the activity.
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase · Vercel. All UI copy
 is Thai.
@@ -60,6 +61,7 @@ npm run seed -- --phase=before     # registration has not opened
 npm run seed -- --phase=open       # registration open, no match yet
 npm run seed -- --phase=closed     # registration shut, draft match to check
 npm run seed -- --phase=revealed   # match confirmed, reveal already passed
+npm run seed -- --phase=budder     # as revealed, and the budder reveal has passed
 ```
 
 Other options: `--count=120` (2–500), `--reset` (wipe first), `--seed=123`
@@ -337,6 +339,14 @@ When a draft draw already exists, both keep it honest: a new person is placed
 at the position that costs least, and a departing one is stitched out with
 their neighbours joined.
 
+**The budder reveal.** ตั้งค่าเวลา has a fifth time, เฉลยบัดเดอร์. Left empty —
+the default — budders are never named. Once it has passed, a participant's page
+shows their buddy as before, with the budder card turned into a mystery person
+they tap to reveal; it flips to the name, the tap is recorded, and every later
+visit opens straight onto the named budder. Before that moment the page is
+exactly the one from the buddy reveal. It cannot be set earlier than the buddy
+reveal.
+
 **Staff are not participants.** The right-hand card says whether you are in
 the draw. If you registered before joining the team, ออกจากกิจกรรม removes your
 profile and takes you out of the matching — but keeps your account, so you stay
@@ -374,10 +384,16 @@ On privacy:
   reached from a session by any route.
 - The only path to reveal data is `public.get_home_view()`, a security-definer
   function returning a fixed shape. The buddy comes back without their student
-  ID. The budder is read by a query that selects their two hint columns and
-  nothing else, so **their identity never enters a variable, let alone a
-  response**.
-- Hint 2 stays in the database until `hint2_at` has passed.
+  ID. Until `budder_reveal_at`, the budder is read by a query that selects their
+  two hint columns and nothing else, so **their identity never enters a
+  variable, let alone a response**. The query that reads their name only runs
+  once that time has passed on the database's own clock — and even then it
+  never selects their student ID or the message they wrote to *their* budder.
+- Hint 2 stays in the database until `hint2_at` has passed, or until the budder
+  reveal, whichever comes first.
+- Whether someone has opened their budder reveal lives in `budder_reveal_seen`,
+  which is reachable only through `mark_budder_seen()` — itself a no-op before
+  the reveal time.
 - Admins reach the matching tables the same way, through `admin_*` functions
   that check the allowlist themselves.
 - Two admin actions are the exception: adding and removing a participant have

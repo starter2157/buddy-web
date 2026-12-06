@@ -6,19 +6,19 @@ import { instagramUrl } from '@/lib/home';
 import { formatThaiDate } from '@/lib/time';
 
 /** The buddy card is bordered and tinted in their own faculty's colour. */
-const CARD_BORDER = {
+export const CARD_BORDER = {
   engineering: 'border-engineering',
   science: 'border-science',
   pharmacy: 'border-pharmacy',
 } as const;
 
-const CARD_HEADER = {
+export const CARD_HEADER = {
   engineering: 'bg-engineering-soft',
   science: 'bg-science-soft',
   pharmacy: 'bg-pharmacy-soft',
 } as const;
 
-function InstagramIcon({ crossed = false }: { crossed?: boolean }) {
+export function InstagramIcon({ crossed = false }: { crossed?: boolean }) {
   return (
     <svg
       aria-hidden="true"
@@ -69,7 +69,7 @@ function HintCard({ label, text }: { label: string; text: string }) {
   );
 }
 
-function BuddyCard({ buddy }: { buddy: RevealedBuddy }) {
+export function BuddyCard({ buddy }: { buddy: RevealedBuddy }) {
   return (
     <section
       aria-label="ข้อมูลบัดดี้"

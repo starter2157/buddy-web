@@ -6,6 +6,7 @@ import { loadHomeView } from '@/lib/home';
 import { serverNow } from '@/lib/phase';
 import { loadProfile, loadSchedule } from '@/lib/profile';
 import { createClient } from '@/lib/supabase/server';
+import { BudderReveal } from './BudderReveal';
 import { Reveal } from './Reveal';
 import { NoBuddyNotice, Waiting } from './Waiting';
 
@@ -49,7 +50,18 @@ export default async function HomePage() {
         )}
       </SkyHeader>
 
-      {revealed && view.buddy ? (
+      {revealed && view.buddy && view.budder ? (
+        // After budder_reveal_at. Before it the database returns no budder, so
+        // this branch cannot be reached early, and the page below stays exactly
+        // as it has been since the buddy reveal.
+        <BudderReveal
+          buddy={view.buddy}
+          budder={view.budder}
+          hint1={view.hint1}
+          hint2={view.hint2}
+          seen={view.budderSeen}
+        />
+      ) : revealed && view.buddy ? (
         <Reveal view={{ ...view, buddy: view.buddy }} />
       ) : revealed ? (
         <NoBuddyNotice profile={profile} />

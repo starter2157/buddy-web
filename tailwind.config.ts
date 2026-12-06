@@ -77,6 +77,34 @@ const config: Config = {
         btn: '0 4px 0 #8E2F12',
         'btn-green': '0 4px 0 #2A5612',
       },
+      // The budder reveal. prefers-reduced-motion switches all of these off in
+      // globals.css, so they are decoration and never carry information.
+      keyframes: {
+        rise: {
+          from: { opacity: '0', transform: 'translateY(28px) scale(.96)' },
+          to: { opacity: '1', transform: 'none' },
+        },
+        bob: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-6px)' },
+        },
+        wobble: {
+          '0%, 100%': { transform: 'rotate(0deg)' },
+          '25%': { transform: 'rotate(-8deg)' },
+          '75%': { transform: 'rotate(8deg)' },
+        },
+        fall: {
+          '0%': { transform: 'translateY(-40px) rotate(0deg)', opacity: '0' },
+          '12%': { opacity: '1' },
+          '100%': { transform: 'translateY(420px) rotate(540deg)', opacity: '0' },
+        },
+      },
+      animation: {
+        rise: 'rise .6s cubic-bezier(.2,.8,.2,1) both',
+        bob: 'bob 2.4s ease-in-out infinite',
+        wobble: 'wobble 1.6s ease-in-out infinite',
+        fall: 'fall 2.4s ease-in 1 forwards',
+      },
       minHeight: {
         // 44px is the minimum touch target used throughout the designs.
         touch: '44px',

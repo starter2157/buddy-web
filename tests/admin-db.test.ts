@@ -315,22 +315,39 @@ describeDb('admin functions', () => {
   });
 
   describe('admin_save_schedule', () => {
-    const save = (open: string, close: string, reveal: string, hint2: string | null) =>
+    const save = (
+      open: string,
+      close: string,
+      reveal: string,
+      hint2: string | null,
+      budder: string | null = null,
+    ) =>
       asAdmin(async (c) =>
-        c.query('select public.admin_save_schedule($1, $2, $3, $4)', [open, close, reveal, hint2]),
+        c.query('select public.admin_save_schedule($1, $2, $3, $4, $5)', [
+          open,
+          close,
+          reveal,
+          hint2,
+          budder,
+        ]),
       );
 
-    const saveThenRead = (hint2: string | null) =>
+    const saveThenRead = (hint2: string | null, budder: string | null = null) =>
       asAdminThenVerify(
         (c) =>
-          c.query('select public.admin_save_schedule($1, $2, $3, $4)', [
+          c.query('select public.admin_save_schedule($1, $2, $3, $4, $5)', [
             '2026-10-30T00:00:00+07:00',
             '2026-11-06T23:59:00+07:00',
             '2026-11-07T18:00:00+07:00',
             hint2,
+            budder,
           ]),
         async (c) =>
-          (await c.query('select reveal_at, hint2_at from public.settings where id = 1')).rows[0]!,
+          (
+            await c.query(
+              'select reveal_at, hint2_at, budder_reveal_at from public.settings where id = 1',
+            )
+          ).rows[0]!,
       );
 
     test('stores a valid schedule', async () => {
@@ -344,6 +361,17 @@ describeDb('admin functions', () => {
       await db!.query("update public.settings set hint2_at = now() + interval '30 days' where id = 1");
       const row = await saveThenRead(null);
       expect(row.hint2_at).toBeNull();
+    });
+
+    test('stores the budder reveal time', async () => {
+      const row = await saveThenRead(null, '2026-12-20T18:00:00+07:00');
+      expect(new Date(row.budder_reveal_at).toISOString()).toBe('2026-12-20T11:00:00.000Z');
+    });
+
+    test('leaves the budder anonymous when no reveal time is set', async () => {
+      await db!.query("update public.settings set budder_reveal_at = now() + interval '30 days' where id = 1");
+      const row = await saveThenRead(null, null);
+      expect(row.budder_reveal_at).toBeNull();
     });
 
     test.each([
@@ -367,19 +395,37 @@ describeDb('admin functions', () => {
         ],
         /คำใบ้ 2 ต้องไม่มาก่อน/,
       ],
+      [
+        'the budder reveal before the buddy reveal',
+        [
+          '2026-10-30T00:00:00+07:00',
+          '2026-11-06T23:59:00+07:00',
+          '2026-11-07T18:00:00+07:00',
+          null,
+          '2026-11-07T12:00:00+07:00',
+        ],
+        /เฉลยบัดเดอร์ต้องไม่มาก่อน/,
+      ],
     ])('refuses %s with a readable message', async (_label, args, expected) => {
       await expect(
-        save(args[0] as string, args[1] as string, args[2] as string, args[3] as string | null),
+        save(
+          args[0] as string,
+          args[1] as string,
+          args[2] as string,
+          args[3] as string | null,
+          (args[4] as string | null | undefined) ?? null,
+        ),
       ).rejects.toThrow(expected);
     });
 
     test('a participant cannot call it', async () => {
       await expect(
         asParticipant(async (c) =>
-          c.query('select public.admin_save_schedule($1, $2, $3, $4)', [
+          c.query('select public.admin_save_schedule($1, $2, $3, $4, $5)', [
             '2026-10-30T00:00:00+07:00',
             '2026-11-06T23:59:00+07:00',
             '2026-11-07T18:00:00+07:00',
+            null,
             null,
           ]),
         ),

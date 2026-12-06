@@ -15,6 +15,29 @@ const REVEALED: HomeViewRow = {
   budder_hint_1: 'ใส่แว่น',
   budder_hint_2: null,
   hint2_at: null,
+  budder_revealed: false,
+  budder_seen: false,
+  budder_nickname: null,
+  budder_prefix: null,
+  budder_first_name: null,
+  budder_last_name: null,
+  budder_faculty: null,
+  budder_year: null,
+  budder_instagram: null,
+  budder_reveal_at: null,
+};
+
+const BUDDER_REVEALED: HomeViewRow = {
+  ...REVEALED,
+  budder_revealed: true,
+  budder_nickname: 'ภูมิ',
+  budder_prefix: 'นาย',
+  budder_first_name: 'ภูมิพัฒน์',
+  budder_last_name: 'ตัวอย่าง',
+  budder_faculty: 'engineering',
+  budder_year: 2,
+  budder_instagram: 'phum.eng',
+  budder_reveal_at: '2026-12-20T18:00:00+07:00',
 };
 
 describe('mapHomeView', () => {
@@ -84,9 +107,10 @@ describe('mapHomeView', () => {
 
 describe('mapHomeView — the budder stays anonymous in the props', () => {
   /**
-   * The database function does not return the budder's identity. This guards
-   * the other half: if a column were ever added to it, the mapping must not
-   * carry it through to the page props by accident.
+   * Before the budder reveal the database function does not return the
+   * budder's identity. This guards the other half: a name arriving in the row
+   * without the database marking it revealed, or a column that was never
+   * meant to be there, must not reach the page props by accident.
    */
   test('an unexpected identifying column is dropped rather than passed on', () => {
     const leaky = {
@@ -105,7 +129,17 @@ describe('mapHomeView — the budder stays anonymous in the props', () => {
 
   test('the mapped view has exactly the expected keys', () => {
     expect(Object.keys(mapHomeView(REVEALED)).sort()).toEqual(
-      ['buddy', 'hasBuddy', 'hint1', 'hint2', 'hint2At', 'revealed'].sort(),
+      [
+        'buddy',
+        'budder',
+        'budderRevealAt',
+        'budderSeen',
+        'hasBuddy',
+        'hint1',
+        'hint2',
+        'hint2At',
+        'revealed',
+      ].sort(),
     );
   });
 
@@ -118,5 +152,43 @@ describe('mapHomeView — the budder stays anonymous in the props', () => {
 describe('instagramUrl', () => {
   test('builds the profile link from a bare handle', () => {
     expect(instagramUrl('khaohom.sci')).toBe('https://instagram.com/khaohom.sci');
+  });
+});
+
+describe('mapHomeView — the budder reveal', () => {
+  test('before the reveal there is no budder, only the date', () => {
+    const view = mapHomeView({ ...REVEALED, budder_reveal_at: '2026-12-20T18:00:00+07:00' });
+    expect(view.budder).toBeNull();
+    expect(view.budderSeen).toBe(false);
+    expect(view.budderRevealAt?.toISOString()).toBe('2026-12-20T11:00:00.000Z');
+  });
+
+  test('after the reveal the budder is mapped field by field', () => {
+    const view = mapHomeView(BUDDER_REVEALED);
+    expect(view.budder).toEqual({
+      nickname: 'ภูมิ',
+      prefix: 'นาย',
+      firstName: 'ภูมิพัฒน์',
+      lastName: 'ตัวอย่าง',
+      faculty: 'engineering',
+      year: 2,
+      instagram: 'phum.eng',
+    });
+  });
+
+  test('a stray budder name is ignored unless the database says it is revealed', () => {
+    const view = mapHomeView({ ...BUDDER_REVEALED, budder_revealed: false });
+    expect(view.budder).toBeNull();
+  });
+
+  test('seen is only true for a budder that has been revealed', () => {
+    expect(mapHomeView({ ...BUDDER_REVEALED, budder_seen: true }).budderSeen).toBe(true);
+    expect(mapHomeView({ ...REVEALED, budder_seen: true }).budderSeen).toBe(false);
+  });
+
+  test('an unrevealed page never carries a budder', () => {
+    const view = mapHomeView({ ...BUDDER_REVEALED, revealed: false });
+    expect(view.budder).toBeNull();
+    expect(view.buddy).toBeNull();
   });
 });
